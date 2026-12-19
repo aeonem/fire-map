@@ -15,7 +15,8 @@ type FireProperties = {
   detectedAt: string,
   frp: number,
   satellite: string,
-  landCover: string
+  landCover: string,
+  elevation?: number | null
 }
 
 type FiresData = FeatureCollection & { generatedAt?: string}
@@ -244,6 +245,12 @@ export default function App() {
             <dd>{satelliteTypes[selectedFire.satellite] ?? selectedFire.satellite}</dd>
             <dt>Land type</dt>
             <dd>{landCoverLabels[selectedFire.landCover] ?? landCoverLabels.unknown}</dd>
+            <dt>Elevation</dt>
+            <dd>
+              {selectedFire.elevation != null
+                ? `${selectedFire.elevation.toLocaleString("en-GB")} m`
+                : "Unknown"}
+            </dd>
             <dt>Location</dt>
             <dd>
               {selectedFire.lat.toFixed(4)}, {selectedFire.lon.toFixed(4)}{" "}

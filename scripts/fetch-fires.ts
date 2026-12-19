@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { fromUrl, type GeoTIFFImage } from "geotiff"
+import { PNG } from "pngjs"
 
 type Fire = {
     latitude: number
@@ -8,7 +9,8 @@ type Fire = {
     confidence: string
     satellite: string
     detectedAt: string,
-    landCover: LandCoverGroup
+    landCover: LandCoverGroup,
+    elevation: number | null
 }
 
 type LandCoverGroup = "woodland" | "grassland" | "agricultural" | "other" | "unknown"
@@ -116,6 +118,45 @@ async function getLandCover(lat: number, lon: number): Promise<LandCoverGroup> {
     }
 }
 
+const TERRAIN_ZOOM = 12
+const TERRAIN_BASE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
+const terrainCache = new Map<string, Promise<PNG>>()
+
+function openTerrainTile(x: number, y: number): Promise<PNG> {
+    const key = `${x}/${y}`
+    let tile = terrainCache.get(key)
+    if (!tile) {
+        tile = fetch(`${TERRAIN_BASE_URL}/${TERRAIN_ZOOM}/${x}/${y}.png`)
+            .then(async (response) => {
+                if (!response.ok) {
+                    throw new Error(`Terrain tile ${key} failed: ${response.status}`)
+                }
+                return PNG.sync.read(Buffer.from(await response.arrayBuffer()))
+            })
+        terrainCache.set(key, tile)
+    }
+    return tile
+}
+
+async function getElevation(lat: number, lon: number): Promise<number | null> {
+    try {
+        const tile = lonLatToTile(lon, lat, TERRAIN_ZOOM)
+        const tileX = Math.floor(tile.x)
+        const tileY = Math.floor(tile.y)
+        const px = Math.floor((tile.x - tileX) * 256)
+        const py = Math.floor((tile.y - tileY) * 256)
+
+        const png = await openTerrainTile(tileX, tileY)
+        const i = (py * png.width + px) * 4
+        const elevation = png.data[i] * 256 + png.data[i + 1] + png.data[i + 2] / 256 - 32768
+
+        return Math.round(elevation)
+    } catch (error) {
+        console.error(`Elevation lookup failed at ${lat}, ${lon}:`, error)
+        return null
+    }
+}
+
 function toIsoTime(date: string, time: string): string{
     const fullTime = time.padStart(4, "0")
     const hour = fullTime.slice(0, 2)
@@ -132,7 +173,8 @@ function toFire(row: Record<string, string>): Fire {
         confidence: row.confidence,
         satellite: row.satellite,
         detectedAt: toIsoTime(row.acq_date, row.acq_time),
-        landCover: "unknown"
+        landCover: "unknown",
+        elevation: null
     }
 }
 
@@ -148,7 +190,8 @@ function toFeature(fire: Fire) {
             confidence: fire.confidence,
             satellite: fire.satellite,
             detectedAt: fire.detectedAt,
-            landCover: fire.landCover
+            landCover: fire.landCover,
+            elevation: fire.elevation
         }
     }
 }
@@ -207,6 +250,7 @@ if(failed.length === SOURCES.length) {
 
 for (const fire of allFires) {
     fire.landCover = await getLandCover(fire.latitude, fire.longitude)
+    fire.elevation = await getElevation(fire.latitude, fire.longitude)
 }
 
 const landCoverStats: Record<LandCoverGroup, number> = { woodland: 0, grassland: 0,agricultural: 0, other: 0, unknown: 0 }
