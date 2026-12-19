@@ -14,17 +14,17 @@ type Fire = {
 type LandCoverGroup = "woodland" | "grassland" | "agricultural" | "other" | "unknown"
 
 const LAND_COVER_GROUPS : Record<number, LandCoverGroup> = {
-  10: "woodland",
-  20: "woodland",
-  30: "grassland",
-  40: "agricultural",
-  50: "other" ,
-  60: "other",
-  70: "other",
-  80: "other",
-  90: "grassland",
-  95: "woodland",
-  100: "grassland" 
+    10: "woodland",
+    20: "woodland",
+    30: "grassland",
+    40: "agricultural",
+    50: "other" ,
+    60: "other",
+    70: "other",
+    80: "other",
+    90: "grassland",
+    95: "woodland",
+    100: "grassland" 
 }
 
 // Only handles the northern and eastern hemispheres (N/E).
