@@ -35,6 +35,20 @@ function worldCoverTileName(lat: number, lon: number): string{
     return `ESA_WorldCover_10m_2021_v200_N${String(latTile).padStart(2, "0")}E${String(lonTile).padStart(3, "0")}_Map.tif`
 }
 
+// Converts a geographic coordinate to Web Mercator tile coordinates.
+// The integer part is the tile; the fractional part is the position inside it.
+function lonLatToTile(lon: number, lat: number, zoom: number) {
+    const n = 2 ** zoom
+    const latRad = (lat * Math.PI) / 180
+
+    const x = ((lon + 180) / 360) * n
+    const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
+
+    return { x, y }
+}
+
+console.log(lonLatToTile(35, 39, 6))
+
 const WORLDCOVER_BASE_URL = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map"
 const tileCache = new Map<string, Promise<GeoTIFFImage>>()
 
